@@ -814,6 +814,21 @@ static int check_downrec_unroll(jit_State *J, GCproto *pt)
 
 static TRef rec_cat(jit_State *J, BCReg baseslot, BCReg topslot);
 
+typedef struct CatRetDataCP {
+  jit_State *J;
+  BCReg baseslot;
+  BCReg topslot;
+  TRef *result;
+} CatRetDataCP;
+
+static TValue *rec_cat_ret_cp(lua_State *L, lua_CFunction dummy, void *ud)
+{
+	CatRetDataCP *crdt = ud;
+	UNUSED(L); UNUSED(dummy);
+	*crdt->result = rec_cat(crdt->J, crdt->baseslot, crdt->topslot);
+	return NULL;
+}
+
 /* Record return. */
 void lj_record_ret(jit_State *J, BCReg rbase, ptrdiff_t gotresults)
 {
@@ -925,6 +940,8 @@ void lj_record_ret(jit_State *J, BCReg rbase, ptrdiff_t gotresults)
       if (bslot != J->maxslot) {  /* Concatenate the remainder. */
 	/* Simulate lower frame and result. */
 	TValue *b = J->L->base - baseadj, save;
+	int errcode;
+	CatRetDataCP crdt;
 	/* Can't handle MM_concat + CALLT + fast func side-effects. */
 	if (J->postproc != LJ_POST_NONE)
 	  lj_trace_err(J, LJ_TRERR_NYIRETL);
@@ -935,10 +952,23 @@ void lj_record_ret(jit_State *J, BCReg rbase, ptrdiff_t gotresults)
 	else
 	  setnilV(b-(2<<LJ_FR2));
 	J->L->base = b - cbase;
-	tr = rec_cat(J, bslot, cbase-(2<<LJ_FR2));
+
+	crdt.J = J;
+	crdt.baseslot = bslot;
+	crdt.topslot = cbase-(2<<LJ_FR2);
+	crdt.result = &tr;
+	errcode = lj_vm_cpcall(J->L, NULL, &crdt, rec_cat_ret_cp);
+
 	b = J->L->base + cbase;  /* Undo. */
 	J->L->base = b + baseadj;
 	copyTV(J->L, b-(2<<LJ_FR2), &save);
+
+	if (errcode) {
+	    /* Error to be popped from the stack. */
+	    setintV(J->L->top++, (int32_t)LJ_TRERR_RECERR);
+	    lj_err_throw(J->L, errcode);  /* Propagate errors. */
+	}
+
       }
       if (tr >= 0xffffff00) {
 	lj_err_throw(J->L, -(int32_t)tr);  /* Propagate errors. */
