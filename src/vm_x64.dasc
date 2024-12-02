@@ -144,9 +144,7 @@
 |.define CFRAME_SPACE,	qword*7			// Delta for rsp (see <--).
 |.macro saveregs_
 |  push rbx; push r15; push r14
-|.if NO_UNWIND
 |  push r13; push r12
-|.endif
 |  sub rsp, CFRAME_SPACE
 |.endmacro
 |.macro saveregs
@@ -154,14 +152,11 @@
 |.endmacro
 |.macro restoreregs
 |  add rsp, CFRAME_SPACE
-|.if NO_UNWIND
 |  pop r12; pop r13
-|.endif
 |  pop r14; pop r15; pop rbx; pop rbp
 |.endmacro
 |
 |//----- 16 byte aligned,
-|.if NO_UNWIND
 |.define SAVE_RET,	qword [rsp+qword*13]	//<-- rsp entering interpreter.
 |.define SAVE_R4,	qword [rsp+qword*12]
 |.define SAVE_R3,	qword [rsp+qword*11]
@@ -169,13 +164,6 @@
 |.define SAVE_R1,	qword [rsp+qword*9]
 |.define SAVE_RU2,	qword [rsp+qword*8]
 |.define SAVE_RU1,	qword [rsp+qword*7]	//<-- rsp after register saves.
-|.else
-|.define SAVE_RET,	qword [rsp+qword*11]	//<-- rsp entering interpreter.
-|.define SAVE_R4,	qword [rsp+qword*10]
-|.define SAVE_R3,	qword [rsp+qword*9]
-|.define SAVE_R2,	qword [rsp+qword*8]
-|.define SAVE_R1,	qword [rsp+qword*7]	//<-- rsp after register saves.
-|.endif
 |.define SAVE_CFRAME,	qword [rsp+qword*6]
 |.define UNUSED2,	qword [rsp+qword*5]
 |.define UNUSED1,	dword [rsp+dword*9]
@@ -4757,10 +4745,8 @@ static void emit_asm_debug(BuildCtx *ctx)
 	"\t.byte 0x83\n\t.uleb128 0x3\n"	/* offset rbx */
 	"\t.byte 0x8f\n\t.uleb128 0x4\n"	/* offset r15 */
 	"\t.byte 0x8e\n\t.uleb128 0x5\n"	/* offset r14 */
-#if LJ_NO_UNWIND
 	"\t.byte 0x8d\n\t.uleb128 0x6\n"	/* offset r13 */
 	"\t.byte 0x8c\n\t.uleb128 0x7\n"	/* offset r12 */
-#endif
 	"\t.align 8\n"
 	".LEFDE0:\n\n", fcofs, CFRAME_SIZE);
 #if LJ_HASFFI
