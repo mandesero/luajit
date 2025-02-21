@@ -5,7 +5,7 @@ local test = tap.test('lj-1048-fix-stack-checks-vararg-calls'):skipcond({
   ['Test requires JIT enabled'] = not jit.status(),
 })
 
-test:plan(2)
+test:plan(4)
 
 -- The first testcase.
 
@@ -48,5 +48,29 @@ end
 pcall(coroutine.wrap(looper), 0)
 
 test:ok(true, 'no stack overflow with metatable')
+
+-- The third testcase.
+
+for i = 1, 100 do
+  local code = 'return pcall(' .. string.rep('pcall, ', i) .. 'pairs, {})'
+  local f = load(code)
+  coroutine.wrap(f)()
+end
+
+test:ok(true, 'no stack segmentation fault')
+
+-- The fourth testcase.
+
+local t = {}
+local function f()
+  return pcall(unpack(t))
+end
+
+for i = 1, 100 do
+  t[i], t[i + 1], t[i + 2] = pcall, pairs, {}
+  coroutine.wrap(f)()
+end
+
+test:ok(true, 'no stack segmentation fault')
 
 test:done(true)
