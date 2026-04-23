@@ -172,6 +172,9 @@ static int gc_traverse_tab(global_State *g, GCtab *t)
 {
   int weak = 0;
   cTValue *mode;
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison(t, sizeof(*t));
+#endif
   GCtab *mt = tabref(t->metatable);
   if (mt)
     gc_markobj(g, mt);
@@ -200,18 +203,42 @@ static int gc_traverse_tab(global_State *g, GCtab *t)
     return 1;
   if (!(weak & LJ_GC_WEAKVAL)) {  /* Mark array part. */
     MSize i, asize = t->asize;
-    for (i = 0; i < asize; i++)
+    for (i = 0; i < asize; i++) {
+#if defined(LUAJIT_USE_MSAN)
+      TValue *slot = arrayslot(t, i);
+      __msan_unpoison(slot, sizeof(*slot));
+      if (tvisgcv(slot))
+	__msan_unpoison(gcV(slot), sizeof(GChead));
+      gc_marktv(g, slot);
+#else
       gc_marktv(g, arrayslot(t, i));
+#endif
+    }
   }
   if (t->hmask > 0) {  /* Mark hash part. */
     Node *node = noderef(t->node);
     MSize i, hmask = t->hmask;
     for (i = 0; i <= hmask; i++) {
       Node *n = &node[i];
+#if defined(LUAJIT_USE_MSAN)
+      __msan_unpoison(n, sizeof(*n));
+#endif
       if (!tvisnil(&n->val)) {  /* Mark non-empty slot. */
 	lj_assertG(!tvisnil(&n->key), "mark of nil key in non-empty slot");
-	if (!(weak & LJ_GC_WEAKKEY)) gc_marktv(g, &n->key);
-	if (!(weak & LJ_GC_WEAKVAL)) gc_marktv(g, &n->val);
+	if (!(weak & LJ_GC_WEAKKEY)) {
+#if defined(LUAJIT_USE_MSAN)
+	  if (tvisgcv(&n->key))
+	    __msan_unpoison(gcV(&n->key), sizeof(GChead));
+#endif
+	  gc_marktv(g, &n->key);
+	}
+	if (!(weak & LJ_GC_WEAKVAL)) {
+#if defined(LUAJIT_USE_MSAN)
+	  if (tvisgcv(&n->val))
+	    __msan_unpoison(gcV(&n->val), sizeof(GChead));
+#endif
+	  gc_marktv(g, &n->val);
+	}
       }
     }
   }
@@ -955,4 +982,3 @@ void *lj_mem_grow(lua_State *L, void *p, MSize *szp, MSize lim, MSize esz)
   *szp = sz;
   return p;
 }
-

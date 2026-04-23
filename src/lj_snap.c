@@ -762,7 +762,13 @@ static void snap_restoreval(jit_State *J, GCtrace *T, ExitState *ex,
     } else if (irt_ispri(t)) {
       setpriV(o, irt_toitype(t));
     } else {
-      setgcV(J->L, o, (GCobj *)ex->gpr[r-RID_MIN_GPR], irt_toitype(t));
+      GCobj *gco = (GCobj *)ex->gpr[r-RID_MIN_GPR];
+#if defined(LUAJIT_USE_MSAN)
+      __msan_unpoison(&gco, sizeof(gco));
+      if (gco != NULL)
+	__msan_unpoison(gco, sizeof(GChead));
+#endif
+      setgcV(J->L, o, gco, irt_toitype(t));
     }
   }
 }

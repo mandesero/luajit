@@ -18,6 +18,9 @@
 #include "lj_trace.h"
 #include "lj_vm.h"
 #include "lj_strscan.h"
+#if defined(LUAJIT_USE_MSAN)
+#include <sanitizer/msan_interface.h>
+#endif
 
 /* Rationale for narrowing optimizations:
 **
@@ -597,6 +600,9 @@ static int narrow_forl(jit_State *J, cTValue *o)
 /* Narrow the FORL index type by looking at the runtime values. */
 IRType lj_opt_narrow_forl(jit_State *J, cTValue *tv)
 {
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison(tv, (FORL_EXT + 1) * sizeof(*tv));
+#endif
   lj_assertJ(tvisnumber(&tv[FORL_IDX]) &&
 	     tvisnumber(&tv[FORL_STOP]) &&
 	     tvisnumber(&tv[FORL_STEP]),

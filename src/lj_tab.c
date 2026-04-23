@@ -14,6 +14,10 @@
 #include "lj_err.h"
 #include "lj_tab.h"
 
+#if defined(LUAJIT_USE_MSAN)
+#include <sanitizer/msan_interface.h>
+#endif
+
 /* -- Object hashing ------------------------------------------------------ */
 
 /* Hash values are masked with the table hash mask and used as an index. */
@@ -427,6 +431,9 @@ cTValue *lj_tab_getstr(GCtab *t, GCstr *key)
 
 cTValue *lj_tab_get(lua_State *L, GCtab *t, cTValue *key)
 {
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison((void *)key, sizeof(*key));
+#endif
   if (tvisstr(key)) {
     cTValue *tv = lj_tab_getstr(t, strV(key));
     if (tv)
@@ -462,6 +469,9 @@ cTValue *lj_tab_get(lua_State *L, GCtab *t, cTValue *key)
 /* Insert new key. Use Brent's variation to optimize the chain length. */
 TValue *lj_tab_newkey(lua_State *L, GCtab *t, cTValue *key)
 {
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison((void *)key, sizeof(*key));
+#endif
   Node *n = hashkey(t, key);
   if (!tvisnil(&n->val) || t->hmask == 0) {
     Node *nodebase = noderef(t->node);
@@ -714,4 +724,3 @@ MSize LJ_FASTCALL lj_tab_len(GCtab *t)
     return j;
   return unbound_search(t, j);
 }
-

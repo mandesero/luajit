@@ -23,6 +23,10 @@
 #include "lj_strfmt.h"
 #include "lj_lib.h"
 
+#if defined(LUAJIT_USE_MSAN)
+#include <sanitizer/msan_interface.h>
+#endif
+
 /* -- Metamethod handling ------------------------------------------------- */
 
 /* String interning of metamethod names for fast indexing. */
@@ -119,6 +123,11 @@ static TValue *mmcall(lua_State *L, ASMFunction cont, cTValue *mo,
   ** next PC:  [func slots ...]
   */
   TValue *top = L->top;
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison((void *)mo, sizeof(*mo));
+  __msan_unpoison((void *)a, sizeof(*a));
+  __msan_unpoison((void *)b, sizeof(*b));
+#endif
   if (curr_funcisL(L)) top = curr_topL(L);
   setcont(top++, cont);  /* Assembler VM stores PC in upper word or FR2. */
   if (LJ_FR2) setnilV(top++);
@@ -474,4 +483,3 @@ void LJ_FASTCALL lj_meta_for(lua_State *L, TValue *o)
     }
   }
 }
-

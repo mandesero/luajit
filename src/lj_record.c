@@ -118,11 +118,17 @@ static void rec_check_slots(jit_State *J)
       cTValue *tv = &base[s];
       IRRef ref = tref_ref(tr);
       IRIns *ir = NULL;  /* Silence compiler. */
+#if defined(LUAJIT_USE_MSAN)
+      __msan_unpoison(tv, sizeof(*tv));
+#endif
       lj_assertJ(tv < J->L->top, "slot %d above top of Lua stack", s);
       if (!LJ_FR2 || ref || !(tr & (TREF_FRAME | TREF_CONT))) {
 	lj_assertJ(ref >= J->cur.nk && ref < J->cur.nins,
 		   "slot %d ref %04d out of range", s, ref - REF_BIAS);
 	ir = IR(ref);
+#if defined(LUAJIT_USE_MSAN)
+	__msan_unpoison(ir, sizeof(*ir));
+#endif
 	lj_assertJ(irt_t(ir->t) == tref_t(tr), "slot %d IR type mismatch", s);
       }
       if (s == 0) {
@@ -168,6 +174,9 @@ static void rec_check_slots(jit_State *J)
 	if (tref_isk(tr)) {  /* Compare constants. */
 	  TValue tvk;
 	  lj_ir_kvalue(J->L, &tvk, ir);
+#if defined(LUAJIT_USE_MSAN)
+	  __msan_unpoison(&tvk, sizeof(tvk));
+#endif
 	  lj_assertJ((tvisnum(&tvk) && tvisnan(&tvk)) ?
 		     (tvisnum(tv) && tvisnan(tv)) :
 		     lj_obj_equal(tv, &tvk),

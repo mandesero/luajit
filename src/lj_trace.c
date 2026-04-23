@@ -36,6 +36,9 @@
 #if LJ_HASSYSPROF
 #include "lj_sysprof.h"
 #endif
+#if defined(LUAJIT_USE_MSAN)
+#include <sanitizer/msan_interface.h>
+#endif
 
 /* -- Error handling ------------------------------------------------------ */
 
@@ -819,6 +822,10 @@ typedef struct ExitDataCP {
 static TValue *trace_exit_cp(lua_State *L, lua_CFunction dummy, void *ud)
 {
   ExitDataCP *exd = (ExitDataCP *)ud;
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison(&L->cframe, sizeof(L->cframe));
+  __msan_unpoison(exd, sizeof(*exd));
+#endif
   /* Always catch error here and don't call error function. */
   cframe_errfunc(L->cframe) = 0;
   cframe_nres(L->cframe) = -2*LUAI_MAXSTACK*(int)sizeof(TValue);

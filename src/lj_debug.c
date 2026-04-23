@@ -184,12 +184,19 @@ BCLine lj_debug_frameline(lua_State *L, GCfunc *fn, cTValue *nextframe)
 static const char *debug_varname(const GCproto *pt, BCPos pc, BCReg slot)
 {
   const char *p = (const char *)proto_varinfo(pt);
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison(&pc, sizeof(pc));
+  __msan_unpoison(&slot, sizeof(slot));
+#endif
   if (p) {
     BCPos lastpc = 0;
     for (;;) {
       const char *name = p;
       uint32_t vn = *(const uint8_t *)p;
       BCPos startpc, endpc;
+#if defined(LUAJIT_USE_MSAN)
+      __msan_unpoison(&vn, sizeof(vn));
+#endif
       if (vn < VARNAME__MAX) {
 	if (vn == VARNAME_END) break;  /* End of varinfo. */
       } else {
@@ -197,8 +204,14 @@ static const char *debug_varname(const GCproto *pt, BCPos pc, BCReg slot)
       }
       p++;
       lastpc = startpc = lastpc + lj_buf_ruleb128(&p);
+#if defined(LUAJIT_USE_MSAN)
+      __msan_unpoison(&startpc, sizeof(startpc));
+#endif
       if (startpc > pc) break;
       endpc = startpc + lj_buf_ruleb128(&p);
+#if defined(LUAJIT_USE_MSAN)
+      __msan_unpoison(&endpc, sizeof(endpc));
+#endif
       if (pc < endpc && slot-- == 0) {
 	if (vn < VARNAME__MAX) {
 #define VARNAMESTR(name, str)	str "\0"
@@ -288,6 +301,10 @@ const char *lj_debug_slotname(GCproto *pt, const BCIns *ip, BCReg slot,
 			      const char **name)
 {
   const char *lname;
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison(&ip, sizeof(ip));
+  __msan_unpoison(&slot, sizeof(slot));
+#endif
 restart:
   lname = debug_varname(pt, proto_bcpos(pt, ip), slot);
   if (lname != NULL) { *name = lname; return "local"; }
@@ -295,6 +312,11 @@ restart:
     BCIns ins = *ip;
     BCOp op = bc_op(ins);
     BCReg ra = bc_a(ins);
+#if defined(LUAJIT_USE_MSAN)
+    __msan_unpoison(&ins, sizeof(ins));
+    __msan_unpoison(&op, sizeof(op));
+    __msan_unpoison(&ra, sizeof(ra));
+#endif
     if (bcmode_a(op) == BCMbase) {
       if (slot >= ra && (op != BC_KNIL || slot <= bc_d(ins)))
 	return NULL;
@@ -739,4 +761,3 @@ LUALIB_API void luaL_traceback (lua_State *L, lua_State *L1, const char *msg,
   }
   lua_concat(L, (int)(L->top - L->base) - top);
 }
-

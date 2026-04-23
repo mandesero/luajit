@@ -14,6 +14,9 @@
 #include "lj_state.h"
 #include "lj_char.h"
 #include "lj_strfmt.h"
+#if defined(LUAJIT_USE_MSAN)
+#include <sanitizer/msan_interface.h>
+#endif
 
 /* -- Format parser ------------------------------------------------------- */
 
@@ -158,6 +161,9 @@ char * LJ_FASTCALL lj_strfmt_wuleb128(char *p, uint32_t v)
 const char *lj_strfmt_wstrnum(lua_State *L, cTValue *o, MSize *lenp)
 {
   SBuf *sb;
+#if defined(LUAJIT_USE_MSAN)
+  __msan_unpoison(o, sizeof(*o));
+#endif
   if (tvisstr(o)) {
     *lenp = strV(o)->len;
     return strVdata(o);
@@ -469,4 +475,3 @@ const char *lj_strfmt_pushf(lua_State *L, const char *fmt, ...)
   va_end(argp);
   return msg;
 }
-

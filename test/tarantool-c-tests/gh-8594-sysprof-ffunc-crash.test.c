@@ -18,6 +18,10 @@
 
 #if LUAJIT_OS == LUAJIT_OS_LINUX && LUAJIT_TARGET == LUAJIT_ARCH_X64
 
+#if defined(LUAJIT_USE_MSAN)
+#include <sanitizer/msan_interface.h>
+#endif
+
 #include <signal.h>
 #include <sys/ptrace.h>
 #include <sys/user.h>
@@ -181,6 +185,9 @@ static void continue_until(pid_t chpid, void *addr)
 
 	/* Obtain the instructions at the <addr>. */
 	unsigned long data = ptrace(PTRACE_PEEKTEXT, chpid, addr, NULL);
+#if defined(LUAJIT_USE_MSAN)
+	__msan_unpoison(&data, sizeof(data));
+#endif
 	/*
 	 * Emit the <int 3> instruction to the <addr>.
 	 * XXX: <int 3> is poisoned as the LSB to the <data>
@@ -199,6 +206,9 @@ static void continue_until(pid_t chpid, void *addr)
 
 	/* Obtain GPR set to tweak RIP for further execution. */
 	ptrace(PTRACE_GETREGS, chpid, NULL, &regs);
+#if defined(LUAJIT_USE_MSAN)
+	__msan_unpoison(&regs, sizeof(regs));
+#endif
 	/*
 	 * Make sure we indeed are stopped at <addr>.
 	 * XXX: RIP points right after <int 3> instruction.
